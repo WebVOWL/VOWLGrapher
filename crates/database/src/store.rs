@@ -255,13 +255,17 @@ impl VOWLGrapherStore {
     ) -> Result<(Vec<Quad>, DataType), VOWLGrapherStoreError> {
         let dtype = path.into();
         if dtype == DataType::UNKNOWN {
+            warn!("Unknown file type. Guessing...");
             Self::try_load_fallback(path, lenient, None, graph_name)
         } else {
             let result =
                 std::panic::catch_unwind(|| parser_from_path(path, dtype, lenient, graph_name));
             match result {
                 Ok(Ok(quads)) => Ok((quads, dtype)),
-                _ => Self::try_load_fallback(path, lenient, Some(dtype), graph_name),
+                e => {
+                    debug!("Failed to load: {e:?}");
+                    Self::try_load_fallback(path, lenient, Some(dtype), graph_name)
+                }
             }
         }
     }
@@ -289,6 +293,7 @@ impl VOWLGrapherStore {
                 info!("Parsed file as {format:?}");
                 return Ok((quads, format));
             }
+            debug!("Failed to load: {result:?}");
         }
 
         Err(VOWLGrapherStoreErrorKind::InvalidFileType(format!(
